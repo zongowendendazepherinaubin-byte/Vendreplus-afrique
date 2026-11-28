@@ -80,6 +80,12 @@
       <div id="liste"></div>
     </div>
 
+    <div class="card">
+      <h2>📦 Mes commandes</h2>
+      <p style="font-size:12px;color:#666">Les commandes de tes produits apparaissent ici. Mets leur statut à jour après traitement.</p>
+      <div id="commandes"><small>Chargement des commandes…</small></div>
+    </div>
+
     <button id="btn-deco" class="sec">Se déconnecter</button>
   </section>
 </main>
@@ -173,6 +179,7 @@ async function ouvrirDashboard(){
   });
   vue("vue-dash");
   chargerProduits();
+  chargerCommandes();
 }
 
 $("btn-ajouter").onclick = async () => {
@@ -191,6 +198,44 @@ $("btn-ajouter").onclick = async () => {
   msg("Produit ajouté ✅", "ok");
   chargerProduits();
 };
+
+async function chargerCommandes(){
+  const zone = $("commandes");
+  zone.textContent = "Chargement…";
+  const { data, error } = await db.from("commande_lignes")
+    .select("id,commande_id,quantite,prix_unitaire,statut,cree_le,produits(nom),commandes(nom_client,telephone,quartier,cree_le)")
+    .eq("vendeur_id", boutique.id)
+    .order("cree_le", {ascending:false});
+  zone.textContent = "";
+  if (error) { zone.textContent = "Impossible de charger les commandes : " + error.message; return; }
+  if (!data || !data.length) { zone.textContent = "Aucune commande pour le moment."; return; }
+  data.forEach(l => {
+    const c = l.commandes || {};
+    const p = l.produits || {};
+    const box = document.createElement("div");
+    box.className = "prod";
+    const title = document.createElement("b");
+    title.textContent = (p.nom || "Produit") + " × " + l.quantite + " — " + (Number(l.prix_unitaire)*Number(l.quantite)).toLocaleString("fr-FR") + " FCFA";
+    const detail = document.createElement("small");
+    detail.textContent = "Client : " + (c.nom_client || "Non renseigné") + " · " + (c.telephone || "") + " · " + (c.quartier || "Quartier non précisé");
+    const status = document.createElement("select");
+    ["en_attente","confirmee","livree","annulee"].forEach(v => {
+      const o = document.createElement("option"); o.value = v;
+      o.textContent = ({en_attente:"En attente",confirmee:"Confirmée",livree:"Livrée",annulee:"Annulée"})[v];
+      if (v === l.statut) o.selected = true;
+      status.appendChild(o);
+    });
+    status.onchange = async () => {
+      status.disabled = true;
+      const { error } = await db.from("commande_lignes").update({statut:status.value}).eq("id", l.id);
+      if (error) { msg("Mise à jour impossible : " + error.message, "err"); status.value = l.statut; }
+      else { l.statut = status.value; msg("Statut de la commande mis à jour.", "ok"); }
+      status.disabled = false;
+    };
+    box.append(title, detail, status);
+    zone.appendChild(box);
+  });
+}
 
 async function chargerProduits(){
   const { data, error } = await db.from("produits").select("*").eq("vendeur_id", boutique.id).order("cree_le", {ascending:false});
