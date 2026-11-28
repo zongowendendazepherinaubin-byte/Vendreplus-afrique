@@ -25,6 +25,7 @@ input,select{width:100%;padding:13px;border:1px solid var(--line);border-radius:
 .price{font-size:20px;font-weight:900;margin:11px 0 7px;color:var(--green)}
 .shop{font-size:12px;font-weight:750}.location{font-size:11px;color:var(--muted);margin-top:3px}
 .whatsapp{display:block;text-align:center;text-decoration:none;background:var(--green);color:#fff;padding:11px;border-radius:10px;font-size:13px;font-weight:800;margin-top:13px}
+.cartbar{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:14px}.cartbar a{background:var(--green);color:#fff;text-decoration:none;padding:10px 13px;border-radius:10px;font-weight:800;font-size:13px}.addcart{width:100%;border:0;background:#d8f36a;color:#123c32;padding:11px;border-radius:10px;font-weight:900;margin-top:8px;font-size:13px}
 .empty{grid-column:1/-1;background:#fff;border:1px dashed #cbd6c9;border-radius:15px;padding:26px 18px;text-align:center;color:var(--muted);font-size:14px;line-height:1.6}
 footer{text-align:center;color:var(--muted);font-size:11px;padding:12px 18px 28px}
 @media(max-width:560px){.tools{grid-template-columns:1fr}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.photo{height:125px}.body{padding:11px}.name{font-size:14px}.price{font-size:17px}.whatsapp{font-size:11px;padding:10px}}
@@ -37,6 +38,7 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:12px 18px 28p
   <p>Découvre les produits publiés par les boutiques autorisées. Pour commander, contacte directement le vendeur sur WhatsApp.</p>
 </div></header>
 <main>
+  <div class="cartbar"><strong>🛒 Ton panier : <span id="cart-count">0</span> article(s)</strong><a href="panier.html">Voir mon panier</a></div>
   <div class="tools">
     <input id="search" type="search" placeholder="Rechercher un produit ou une boutique…" aria-label="Rechercher">
     <select id="category" aria-label="Filtrer par catégorie"><option value="">Toutes les catégories</option></select>
@@ -49,6 +51,12 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:12px 18px 28p
 const SUPABASE_URL = "https://zgewqegwbjcrtonipmyp.supabase.co";
 const SUPABASE_KEY = "sb_publishable_OV4H8ayykuvjN9eKoxVxVg_fZtnX-ny";
 const productsEl = document.getElementById("products");
+const CART_KEY = "vpa_panier_v1";
+function readCart(){ try{return JSON.parse(localStorage.getItem(CART_KEY)||"[]");}catch(_){return [];} }
+function saveCart(cart){localStorage.setItem(CART_KEY,JSON.stringify(cart));updateCartCount();}
+function updateCartCount(){const n=readCart().reduce((s,x)=>s+(Number(x.quantite)||0),0);const el=document.getElementById("cart-count");if(el)el.textContent=String(n);}
+function addToCart(p,shop){const cart=readCart();const found=cart.find(x=>String(x.produit_id)===String(p.id));if(found)found.quantite=Math.min(10000,(Number(found.quantite)||0)+1);else cart.push({produit_id:p.id,nom:safeText(p.nom),prix:Number(p.prix)||0,quantite:1,boutique:safeText(shop.nom_boutique),image_url:safeText(p.image_url)});saveCart(cart);}
+updateCartCount();
 const statusEl = document.getElementById("status");
 const searchEl = document.getElementById("search");
 const categoryEl = document.getElementById("category");
@@ -99,6 +107,7 @@ function render() {
     const shopName = document.createElement("div"); shopName.className = "shop"; shopName.textContent = safeText(shop.nom_boutique) || "Boutique";
     const location = document.createElement("div"); location.className = "location"; location.textContent = safeText(shop.quartier);
     body.append(category,name,desc,price,shopName,location);
+    const add = document.createElement("button"); add.type="button"; add.className="addcart"; add.textContent="＋ Ajouter au panier"; add.addEventListener("click",()=>{addToCart(p,shop);add.textContent="✓ Ajouté au panier";setTimeout(()=>{add.textContent="＋ Ajouter au panier";},1200);}); body.appendChild(add);
     const wa = makeWhatsApp(shop.telephone,p.nom);
     if (wa) { const link = document.createElement("a"); link.className = "whatsapp"; link.href = wa; link.target = "_blank"; link.rel = "noopener noreferrer"; link.textContent = "Contacter sur WhatsApp"; body.appendChild(link); }
     else { const noPhone = document.createElement("div"); noPhone.className = "location"; noPhone.textContent = "Contact WhatsApp non renseigné"; body.appendChild(noPhone); }
