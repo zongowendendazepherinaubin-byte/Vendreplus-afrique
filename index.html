@@ -41,6 +41,7 @@ button:disabled{opacity:.55;cursor:not-allowed}
 label{display:block;font-size:12px;font-weight:700;margin:2px 0 5px}
 .empty{text-align:center;color:var(--muted);padding:22px 12px}
 footer{text-align:center;padding:14px;color:var(--muted);font-size:11px}
+.quicknav{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;padding:10px;background:#fff}.quicknav a{color:#075f32;font-weight:800;text-decoration:none;border:1px solid #dce5de;border-radius:9px;padding:9px 12px;font-size:13px}
 .hidden{display:none!important}
 #photoPreview{max-width:130px;max-height:130px;object-fit:cover;border-radius:9px;margin-top:8px}
 .small{font-size:11px;color:var(--muted)}
@@ -53,6 +54,7 @@ footer{text-align:center;padding:14px;color:var(--muted);font-size:11px}
   <strong>📍 Vendeurs près de moi</strong>
   <small>VendrePlus Afrique · Trouve des commerçants autour de toi</small>
 </header>
+<nav class="quicknav"><a href="boutique.html">🛍️ Boutique</a><a href="espace-vendeur.html">🏪 Espace vendeur</a><a href="panier.html">🛒 Panier</a><a href="suivi.html">📦 Suivre une commande</a></nav>
 <main>
   <section class="toolbar" aria-label="Recherche et filtres">
     <input id="search" type="search" placeholder="🔎 Rechercher une boutique ou un produit…" aria-label="Rechercher">
@@ -109,27 +111,23 @@ const ZONES = {
   "Tampouy": {lat:12.4150,lng:-1.5450,z:14}
 };
 
-// EXEMPLES FICTIFS : remplace-les par les commerçants qui ont donné leur accord.
-let VENDEURS = [
-  {id:1,nom:"Boutique Mode Awa",cat:"Mode",zone:"Pissy",lat:12.3305,lng:-1.5740,tel:"22670000001",verifie:true,produits:"Vêtements"},
-  {id:2,nom:"Ferme Kaboré",cat:"Élevage",zone:"Pissy",lat:12.3260,lng:-1.5790,tel:"22670000002",verifie:false,produits:"Volailles"},
-  {id:3,nom:"Alimentation Sawadogo",cat:"Alimentation",zone:"Bonheurville",lat:12.3610,lng:-1.4920,tel:"22670000003",verifie:true,produits:"Produits alimentaires"},
-  {id:4,nom:"Tissus Wend-Panga",cat:"Mode",zone:"Zogona",lat:12.3945,lng:-1.4880,tel:"22670000004",verifie:false,produits:"Pagnes et tissus"},
-  {id:5,nom:"Marché Frais Ouaga",cat:"Alimentation",zone:"Ouaga 2000",lat:12.2990,lng:-1.4860,tel:"22670000005",verifie:true,produits:"Fruits et légumes"},
-  {id:6,nom:"Élevage Ouédraogo",cat:"Élevage",zone:"Tampouy",lat:12.4140,lng:-1.5430,tel:"22670000006",verifie:false,produits:"Élevage"}
-];async function chargerVendeurs(){
+// Les commerçants proviennent uniquement de la base réelle. La politique RLS
+// ne rend visibles que les boutiques autorisées.
+let VENDEURS = [];
+async function chargerVendeurs(){
   try{
-    const sb = window.supabase.createClient("TON_URL_SUPABASE","TA_CLE_ANON");
+    const sb = window.supabase.createClient("https://zgewqegwbjcrtonipmyp.supabase.co","sb_publishable_OV4H8ayykuvjN9eKoxVxVg_fZtnX-ny");
     const {data,error} = await sb.from("vendeurs")
-      .select("*").eq("actif",true).not("latitude","is",null);
-    if(error){console.error(error);return;}
-    if(data && data.length){
-      VENDEURS = data.map(v=>({
-        id:v.id, nom:v.nom, cat:v.categorie, zone:v.zone,
-        lat:v.latitude, lng:v.longitude, tel:v.whatsapp, verifie:v.verifie
-      }));
-    }
-  }catch(e){console.error(e);}
+      .select("id,nom_boutique,telephone,quartier,latitude,longitude,verifie")
+      .not("latitude","is",null).not("longitude","is",null);
+    if(error){console.error(error);setStatus("Impossible de charger les boutiques. Vérifie la connexion.");return;}
+    VENDEURS = (data||[]).map(v=>({
+      id:v.id, nom:v.nom_boutique, cat:"Boutique",
+      zone:v.quartier||"Quartier non précisé",
+      lat:Number(v.latitude), lng:Number(v.longitude),
+      tel:v.telephone||"", verifie:!!v.verifie, produits:""
+    })).filter(validSeller);
+  }catch(e){console.error(e);setStatus("Erreur de chargement des boutiques.");}
 }
 
 const $=id=>document.getElementById(id);
@@ -154,7 +152,7 @@ function initMap(){
 function fillFilters(){
   Object.keys(ZONES).forEach(z=>zoneSel.add(new Option(z,z)));
   catSel.add(new Option("Toutes catégories",""));
-  ["Mode","Alimentation","Élevage","Électronique","Beauté","Maison","Services","Autre"].forEach(c=>catSel.add(new Option(c,c)));
+  ["Boutique"].forEach(c=>catSel.add(new Option("Boutiques autorisées",c)));
 }
 function render(sortByDistance){
   if(!map||!markers)return;
@@ -229,10 +227,7 @@ $("sellerForm").addEventListener("submit",e=>{
   setStatus("La demande est préparée. Vérifie le message dans WhatsApp et joins la photo manuellement si nécessaire.");
 });
 
-chargerVendeurs().then(function(){
-  fillFilters();
-  if(initMap())render(false);
-});
+
 })();
 </script>
 
