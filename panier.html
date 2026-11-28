@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#123c32"><title>Mon panier — VendrePlus Afrique</title>
+<style>
+:root{--g:#123c32;--g2:#1e6b50;--lime:#d8f36a;--cream:#f7f5ed;--ink:#18231f;--muted:#68736e;--line:#e3e7df}
+*{box-sizing:border-box}body{margin:0;background:var(--cream);color:var(--ink);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{background:var(--g);color:#fff;padding:20px 16px;border-radius:0 0 22px 22px}header a{color:var(--lime)}main{max-width:720px;margin:auto;padding:18px 14px 40px}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:15px;margin-bottom:13px}.item{display:grid;grid-template-columns:68px 1fr;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}.item img{width:68px;height:68px;object-fit:cover;border-radius:10px;background:#eee}.muted{color:var(--muted);font-size:13px}.qty{display:flex;align-items:center;gap:8px;margin-top:8px}.qty button,.remove{border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 11px}.remove{color:#a22}.total{font-size:21px;font-weight:900;color:var(--g)}label{display:block;font-size:13px;font-weight:750;margin:10px 0 5px}input{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;font:inherit}button.primary{width:100%;padding:14px;background:var(--g);color:#fff;border:0;border-radius:11px;font-weight:900;font-size:15px;margin-top:12px}button:disabled{opacity:.55}.notice{padding:12px;border-radius:10px;background:#eef4ed;font-size:13px;line-height:1.5}.hidden{display:none!important}
+</style></head><body>
+<header><strong>VendrePlus Afrique</strong><h1>Mon panier</h1><a href="boutique.html">← Continuer mes achats</a></header>
+<main><section class="card"><div id="items"></div><div id="empty" class="notice hidden">Ton panier est vide. Retourne à la boutique pour choisir des produits.</div><p class="total">Total indicatif : <span id="total">0 FCFA</span></p><p class="muted">Le prix définitif est revérifié par notre base de données au moment de la commande.</p></section>
+<section id="checkout" class="card"><h2>Informations de livraison</h2><div class="notice">Paiement à la livraison pour cette première version. Aucun paiement mobile n'est débité ici.</div>
+<label for="nom">Ton nom *</label><input id="nom" maxlength="100" autocomplete="name" placeholder="Nom et prénom">
+<label for="tel">Téléphone *</label><input id="tel" maxlength="30" inputmode="tel" autocomplete="tel" placeholder="Ex. 70 00 00 00">
+<label for="quartier">Quartier / lieu de livraison</label><input id="quartier" maxlength="120" placeholder="Ex. Pissy, Ouagadougou">
+<button id="send" class="primary">Confirmer ma commande</button><p id="msg" class="muted" role="status"></p></section>
+<section id="success" class="card hidden"><h2>Commande enregistrée ! 🎉</h2><p>Garde précieusement ce code. Il te permettra de suivre ta commande avec ton numéro de téléphone.</p><p class="total" id="code"></p><a id="track" href="suivi.html">Suivre ma commande</a></section></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+const URL="https://zgewqegwbjcrtonipmyp.supabase.co",KEY="sb_publishable_OV4H8ayykuvjN9eKoxVxVg_fZtnX-ny",db=window.supabase.createClient(URL,KEY),K="vpa_panier_v1";
+const $=id=>document.getElementById(id),money=n=>new Intl.NumberFormat("fr-FR").format(n)+" FCFA";
+function cart(){try{return JSON.parse(localStorage.getItem(K)||"[]")}catch(_){return []}}
+function save(c){localStorage.setItem(K,JSON.stringify(c));render()}
+function render(){const c=cart(),zone=$("items");zone.replaceChildren();let total=0;$("empty").classList.toggle("hidden",c.length>0);$("checkout").classList.toggle("hidden",c.length===0);
+c.forEach((x,i)=>{const q=Math.max(1,Math.min(10000,Number(x.quantite)||1)),price=Math.max(0,Number(x.prix)||0);total+=q*price;
+const row=document.createElement("div");row.className="item";const img=document.createElement("img");img.src=x.image_url||"";img.alt="";img.onerror=()=>img.remove();const info=document.createElement("div");const name=document.createElement("strong");name.textContent=x.nom||"Produit";const shop=document.createElement("div");shop.className="muted";shop.textContent=x.boutique||"Boutique";const priceEl=document.createElement("div");priceEl.textContent=money(price)+" / unité";const controls=document.createElement("div");controls.className="qty";
+const minus=document.createElement("button");minus.textContent="−";minus.setAttribute("aria-label","Diminuer");minus.onclick=()=>{const a=cart();a[i].quantite=q-1;if(a[i].quantite<1)a.splice(i,1);save(a)};
+const qty=document.createElement("strong");qty.textContent=String(q);const plus=document.createElement("button");plus.textContent="+";plus.setAttribute("aria-label","Augmenter");plus.onclick=()=>{const a=cart();a[i].quantite=Math.min(10000,q+1);save(a)};
+const remove=document.createElement("button");remove.className="remove";remove.textContent="Retirer";remove.onclick=()=>{const a=cart();a.splice(i,1);save(a)};
+controls.append(minus,qty,plus,remove);info.append(name,shop,priceEl,controls);row.append(img,info);zone.append(row)});
+$("total").textContent=money(total)}
+$("send").onclick=async()=>{const c=cart();if(!c.length)return;$("msg").textContent="Enregistrement de ta commande…";$("send").disabled=true;
+try{const {data,error}=await db.rpc("creer_commande",{p_nom_client:$("nom").value.trim(),p_telephone:$("tel").value.trim(),p_quartier:$("quartier").value.trim()||null,p_produits:c.map(x=>({produit_id:Number(x.produit_id),quantite:Number(x.quantite)}))});
+if(error)throw error;if(!data||!data.code_suivi)throw new Error("La commande n'a pas retourné de code de suivi.");
+localStorage.removeItem(K);$("items").replaceChildren();$("checkout").classList.add("hidden");$("empty").classList.add("hidden");$("success").classList.remove("hidden");$("code").textContent=data.code_suivi;$("track").href="suivi.html?code="+encodeURIComponent(data.code_suivi);
+}catch(e){$("msg").textContent="Impossible d'enregistrer : "+(e.message||"réessaie plus tard.");}finally{$("send").disabled=false}}
+render();
+</script></body></html>
